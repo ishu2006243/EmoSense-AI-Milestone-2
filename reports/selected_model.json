@@ -1,0 +1,8 @@
+{
+  "status": "smoke_only_not_promotable",
+  "model": null,
+  "smoke_best_model": "BERT",
+  "checkpoint": "C:\\Users\\ramya\\OneDrive\\Desktop\\EmoSense-AI\\models\\bert",
+  "selection_basis": "validation macro F1; test scores were not used for model selection",
+  "full_split_training": false
+}

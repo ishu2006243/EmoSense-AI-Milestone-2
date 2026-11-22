@@ -1,0 +1,3 @@
+model,training_samples,validation_samples,full_split_training,test_samples,test_split_samples,validation_macro_f1,test_macro_f1,test_micro_f1,test_weighted_f1,test_precision_macro,test_recall_macro,test_subset_accuracy,test_hamming_loss,threshold,accuracy_definition
+BERT,32,32,False,5427,5427,0.08563918255815363,0.07396456785505731,0.08081216157219467,0.20296864952670185,0.041224716859428544,0.9621220187485248,0.0,0.9283279370344047,0.35,subset_accuracy (all labels for a sample must match exactly)
+DistilBERT,32,32,False,5427,5427,0.08327175831572939,0.07482442019603729,0.07996967495340683,0.20350456702337785,0.04165021453578667,1.0,0.0,0.9583497854642133,0.1,subset_accuracy (all labels for a sample must match exactly)

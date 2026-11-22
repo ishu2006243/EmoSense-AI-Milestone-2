@@ -1,0 +1,14 @@
+Number of Labels,Sample Count,Percentage,Split
+1,36308,83.64,Train
+2,6541,15.07,Train
+3,532,1.23,Train
+4,28,0.06,Train
+5,1,0.0,Train
+1,4548,83.82,Validation
+2,809,14.91,Validation
+3,62,1.14,Validation
+4,7,0.13,Validation
+1,4590,84.58,Test
+2,774,14.26,Test
+3,61,1.12,Test
+4,2,0.04,Test

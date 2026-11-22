@@ -1,0 +1,43 @@
+{
+  "dataset_name": "google-research-datasets/go_emotions",
+  "configuration": "simplified",
+  "num_emotions": 28,
+  "emotions": [
+    "admiration",
+    "amusement",
+    "anger",
+    "annoyance",
+    "approval",
+    "caring",
+    "confusion",
+    "curiosity",
+    "desire",
+    "disappointment",
+    "disapproval",
+    "disgust",
+    "embarrassment",
+    "excitement",
+    "fear",
+    "gratitude",
+    "grief",
+    "joy",
+    "love",
+    "nervousness",
+    "optimism",
+    "pride",
+    "realization",
+    "relief",
+    "remorse",
+    "sadness",
+    "surprise",
+    "neutral"
+  ],
+  "train_samples": 43410,
+  "validation_samples": 5426,
+  "test_samples": 5427,
+  "features": [
+    "text",
+    "labels",
+    "id"
+  ]
+}

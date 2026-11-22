@@ -1,0 +1,177 @@
+{
+  "train_loss": [
+    0.6957
+  ],
+  "val_loss": [
+    0.673
+  ],
+  "val_macro_f1": [
+    0.08563918255815363
+  ],
+  "val_micro_f1": [
+    0.09220636663007684
+  ],
+  "val_subset_acc": [
+    0.0
+  ],
+  "training_samples": 32,
+  "validation_samples": 32,
+  "training_split_samples": 43410,
+  "validation_split_samples": 5426,
+  "total_time_seconds": 380.45,
+  "final_metrics": {
+    "threshold": 0.35,
+    "accuracy_definition": "subset_accuracy (all labels for a sample must match exactly)",
+    "macro_f1": 0.08563918255815363,
+    "micro_f1": 0.09220636663007684,
+    "weighted_f1": 0.22511410542605578,
+    "precision_macro": 0.04817588325652842,
+    "recall_macro": 0.7142857142857143,
+    "subset_accuracy": 0.0,
+    "hamming_loss": 0.9229910714285714,
+    "per_class": {
+      "admiration": {
+        "f1": 0.11764705882352941,
+        "support": 2,
+        "predicted_positive": 32
+      },
+      "amusement": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "anger": {
+        "f1": 0.11764705882352941,
+        "support": 2,
+        "predicted_positive": 32
+      },
+      "annoyance": {
+        "f1": 0.2222222222222222,
+        "support": 4,
+        "predicted_positive": 32
+      },
+      "approval": {
+        "f1": 0.11764705882352941,
+        "support": 2,
+        "predicted_positive": 32
+      },
+      "caring": {
+        "f1": 0.125,
+        "support": 1,
+        "predicted_positive": 15
+      },
+      "confusion": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "curiosity": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "desire": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 23
+      },
+      "disappointment": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "disapproval": {
+        "f1": 0.17142857142857143,
+        "support": 3,
+        "predicted_positive": 32
+      },
+      "disgust": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "embarrassment": {
+        "f1": 0.0625,
+        "support": 1,
+        "predicted_positive": 31
+      },
+      "excitement": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "fear": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "gratitude": {
+        "f1": 0.11764705882352941,
+        "support": 2,
+        "predicted_positive": 32
+      },
+      "grief": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "joy": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "love": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "nervousness": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "optimism": {
+        "f1": 0.11764705882352941,
+        "support": 2,
+        "predicted_positive": 32
+      },
+      "pride": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "realization": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "relief": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "remorse": {
+        "f1": 0.06060606060606061,
+        "support": 1,
+        "predicted_positive": 32
+      },
+      "sadness": {
+        "f1": 0.17142857142857143,
+        "support": 3,
+        "predicted_positive": 32
+      },
+      "surprise": {
+        "f1": 0.0,
+        "support": 0,
+        "predicted_positive": 32
+      },
+      "neutral": {
+        "f1": 0.5116279069767442,
+        "support": 11,
+        "predicted_positive": 32
+      }
+    }
+  },
+  "best_threshold": 0.35,
+  "model_name": "BERT (bert-base-uncased)"
+}

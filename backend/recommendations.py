@@ -1,0 +1,153 @@
+from typing import List, Dict, Any
+
+AI_ESTIMATE_DISCLAIMER = (
+    "Note: AI emotional analysis provides an automated linguistic estimate and is not a clinical assessment. "
+    "Use these insights as gentle prompts for personal reflection and well-being."
+)
+
+RECOMMENDATION_CATALOG = {
+    "happiness": [
+        {
+            "category": "Gratitude & Amplification",
+            "title": "Anchor Your Joy in a Gratitude Note",
+            "description": "When experiencing happiness, actively recording the moments that brought you delight helps strengthen positive neural pathways.",
+            "action_steps": [
+                "Write down 3 specific details that contributed to your positive feeling today.",
+                "Take a 60-second mindful pause to savor the warmth and contentment in your body.",
+                "Consider sharing this uplifting energy with a friend or loved one via a quick text."
+            ]
+        },
+        {
+            "category": "Creative Momentum",
+            "title": "Channel Positive Momentum Into a Passion Project",
+            "description": "High-valence emotional states are ideal windows for brainstorming, creative problem solving, and starting inspiring projects.",
+            "action_steps": [
+                "Pick one goal or hobby you have put off and spend 15 focused minutes on it.",
+                "Curate an upbeat music playlist to carry your positive rhythm forward.",
+                "Reflect on how you can create more spaces for this state in your daily routine."
+            ]
+        }
+    ],
+    "sadness": [
+        {
+            "category": "Self-Compassion & Grounding",
+            "title": "Practice Gentle Self-Compassion",
+            "description": "Sadness is a natural signal that something meaningful requires care, patience, and tenderness. Honor how you are feeling without self-judgment.",
+            "action_steps": [
+                "Place a supportive hand on your chest and take three slow, soothing breaths.",
+                "Acknowledge your emotions with kind words: 'It is okay to feel down right now.'",
+                "Wrap yourself in a comfortable blanket, sip a warm beverage, or step into natural light."
+            ]
+        },
+        {
+            "category": "Reflective Journaling",
+            "title": "Unburden Your Thoughts on Paper",
+            "description": "Writing freely without worrying about spelling or grammar helps untangle heavy thoughts from emotional weight.",
+            "action_steps": [
+                "Write for 5 minutes answering: 'What is the kindest thing I need to hear right now?'",
+                "Identify if there is any immediate pressure you can give yourself permission to drop today.",
+                "Reach out to a trusted companion, friend, or mentor if you feel comfortable sharing."
+            ]
+        }
+    ],
+    "anger": [
+        {
+            "category": "Physical De-escalation",
+            "title": "The 4-7-8 Somatic Reset",
+            "description": "Anger elevates adrenaline and heart rate. Conscious somatic breathing activates the parasympathetic nervous system to restore emotional balance.",
+            "action_steps": [
+                "Inhale quietly through your nose for 4 seconds.",
+                "Hold your breath gently for 7 seconds.",
+                "Exhale completely and audibly through your mouth for 8 seconds. Repeat 4 times.",
+                "Clench and deliberately release your hands, shoulders, and jaw."
+            ]
+        },
+        {
+            "category": "Constructive Expression",
+            "title": "Channel Frustration Into Clear Boundaries",
+            "description": "Anger often points to a crossed boundary or an unmet need. Separating the impulse from the underlying need creates healthy clarity.",
+            "action_steps": [
+                "Step away from the triggering situation or screen for a 10-minute cooling interval.",
+                "Ask yourself: 'What boundary was crossed, and what is the most constructive way to express it?'",
+                "Go for a brisk walk or engage in quick physical movement to discharge excess energy."
+            ]
+        }
+    ],
+    "fear": [
+        {
+            "category": "Sensory Grounding",
+            "title": "The 5-4-3-2-1 Sensory Grounding Technique",
+            "description": "When anxiety or apprehension pulls thoughts into catastrophic future scenarios, sensory grounding anchors you back into the present moment.",
+            "action_steps": [
+                "Identify 5 things you can see around the room.",
+                "Identify 4 things you can physically touch or feel (e.g., fabric, chair, tabletop).",
+                "Identify 3 distinct sounds you can hear.",
+                "Identify 2 scents you can smell.",
+                "Identify 1 taste or sensation inside your mouth."
+            ]
+        },
+        {
+            "category": "Cognitive Reframing",
+            "title": "Differentiating Control from Uncertainty",
+            "description": "Anxiety thrives on uncertainty. Sorting concerns into what is within your direct control helps reduce mental overwhelm.",
+            "action_steps": [
+                "Draw two columns: 'Things within my direct control' and 'Things outside my control'.",
+                "Choose one manageable micro-step you can execute right now for column 1.",
+                "Gently repeat: 'I do not have to solve everything today; I only need to take the next step.'"
+            ]
+        }
+    ],
+    "surprise": [
+        {
+            "category": "Mindful Integration",
+            "title": "Pause to Process the Unexpected",
+            "description": "Surprise interrupts cognitive expectations. Giving your mind a moment to absorb sudden information prevents overwhelm.",
+            "action_steps": [
+                "Take a deliberate 2-minute pause before reacting or making sudden decisions.",
+                "Notice if this surprise opens new opportunities, perspectives, or questions.",
+                "Jot down your first honest impressions while they are fresh."
+            ]
+        },
+        {
+            "category": "Curiosity & Exploration",
+            "title": "Reframe Shock Into Curiosity",
+            "description": "Shifting from startled defensiveness to curious observation expands adaptability and resilience.",
+            "action_steps": [
+                "Ask yourself: 'What is this unexpected moment teaching me?'",
+                "Discuss the surprising occurrence with an objective peer to gain an outside view."
+            ]
+        }
+    ],
+    "neutral": [
+        {
+            "category": "Mindful Presence",
+            "title": "Nurture Calm and Present-Moment Awareness",
+            "description": "Neutral emotional equilibrium is a valuable resting state that allows for clarity, restoration, and steady focus.",
+            "action_steps": [
+                "Spend 5 minutes stretching or doing mindful breathing at your desk.",
+                "Use this steady mental clarity to organize your priorities for the day.",
+                "Check in with your physical body: hydrate, rest your eyes, and adjust your posture."
+            ]
+        },
+        {
+            "category": "Intentional Living",
+            "title": "Set a Gentle Intention for Your Day",
+            "description": "In a calm state, you have the greatest freedom to steer your day with intention and ease.",
+            "action_steps": [
+                "Pick one value (e.g., patience, curiosity, kindness) to embody today.",
+                "Take a short walk outdoors without checking your phone."
+            ]
+        }
+    ]
+}
+
+
+def get_recommendations(primary_emotion: str, sentiment: str) -> List[Dict[str, Any]]:
+    """
+    Generate tailored well-being recommendations based on primary emotion and sentiment.
+    """
+    emotion_key = primary_emotion.lower() if primary_emotion.lower() in RECOMMENDATION_CATALOG else "neutral"
+    recommendations = RECOMMENDATION_CATALOG.get(emotion_key, RECOMMENDATION_CATALOG["neutral"])
+    
+    # Return deep copy of recommendations
+    return [dict(rec) for rec in recommendations]

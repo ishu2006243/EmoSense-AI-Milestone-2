@@ -1,0 +1,5 @@
+Split,Sample Count,Percentage
+Train,43410,80.00%
+Validation,5426,10.00%
+Test,5427,10.00%
+Total,54263,100.0%

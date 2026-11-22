@@ -1,0 +1,15 @@
+{
+  "model_dir": "C:\\Users\\ramya\\OneDrive\\Desktop\\EmoSense-AI\\models\\best_model",
+  "status": "not_evaluated",
+  "semeval": {
+    "status": "not supplied",
+    "source": "SemEval-2018 Task 1 Affect in Tweets"
+  },
+  "isear": {
+    "status": "not supplied",
+    "source": "International Survey on Emotion Antecedents and Reactions"
+  },
+  "limitations": [
+    "External datasets are not included in this repository; no external metrics are produced without user-supplied source files."
+  ]
+}

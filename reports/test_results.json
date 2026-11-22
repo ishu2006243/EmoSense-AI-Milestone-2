@@ -1,0 +1,338 @@
+{
+  "BERT": {
+    "validation_macro_f1": 0.08563918255815363,
+    "training_samples": 32,
+    "validation_samples": 32,
+    "training_split_samples": 43410,
+    "validation_split_samples": 5426,
+    "full_split_training": false,
+    "test_samples": 5427,
+    "test_split_samples": 5427,
+    "test": {
+      "threshold": 0.35,
+      "accuracy_definition": "subset_accuracy (all labels for a sample must match exactly)",
+      "macro_f1": 0.07396456785505731,
+      "micro_f1": 0.08081216157219467,
+      "weighted_f1": 0.20296864952670185,
+      "precision_macro": 0.041224716859428544,
+      "recall_macro": 0.9621220187485248,
+      "subset_accuracy": 0.0,
+      "hamming_loss": 0.9283279370344047,
+      "per_class": {
+        "admiration": {
+          "f1": 0.16995447647951442,
+          "support": 504,
+          "predicted_positive": 5427
+        },
+        "amusement": {
+          "f1": 0.09277807063784924,
+          "support": 264,
+          "predicted_positive": 5427
+        },
+        "anger": {
+          "f1": 0.0704,
+          "support": 198,
+          "predicted_positive": 5427
+        },
+        "annoyance": {
+          "f1": 0.11136244997389942,
+          "support": 320,
+          "predicted_positive": 5427
+        },
+        "approval": {
+          "f1": 0.12149532710280374,
+          "support": 351,
+          "predicted_positive": 5427
+        },
+        "caring": {
+          "f1": 0.02141491395793499,
+          "support": 135,
+          "predicted_positive": 2480
+        },
+        "confusion": {
+          "f1": 0.054838709677419356,
+          "support": 153,
+          "predicted_positive": 5427
+        },
+        "curiosity": {
+          "f1": 0.09945718788303275,
+          "support": 284,
+          "predicted_positive": 5427
+        },
+        "desire": {
+          "f1": 0.033192834562697573,
+          "support": 83,
+          "predicted_positive": 3713
+        },
+        "disappointment": {
+          "f1": 0.05414126927214055,
+          "support": 151,
+          "predicted_positive": 5427
+        },
+        "disapproval": {
+          "f1": 0.09378292939936776,
+          "support": 267,
+          "predicted_positive": 5427
+        },
+        "disgust": {
+          "f1": 0.04432432432432432,
+          "support": 123,
+          "predicted_positive": 5427
+        },
+        "embarrassment": {
+          "f1": 0.013249907986750091,
+          "support": 37,
+          "predicted_positive": 5397
+        },
+        "excitement": {
+          "f1": 0.03725135623869801,
+          "support": 103,
+          "predicted_positive": 5427
+        },
+        "fear": {
+          "f1": 0.028337874659400544,
+          "support": 78,
+          "predicted_positive": 5427
+        },
+        "gratitude": {
+          "f1": 0.12182038414950684,
+          "support": 352,
+          "predicted_positive": 5427
+        },
+        "grief": {
+          "f1": 0.0022087244616234127,
+          "support": 6,
+          "predicted_positive": 5427
+        },
+        "joy": {
+          "f1": 0.0576234788833214,
+          "support": 161,
+          "predicted_positive": 5427
+        },
+        "love": {
+          "f1": 0.08402471315092674,
+          "support": 238,
+          "predicted_positive": 5427
+        },
+        "nervousness": {
+          "f1": 0.008441915947880345,
+          "support": 23,
+          "predicted_positive": 5426
+        },
+        "optimism": {
+          "f1": 0.06627471940138963,
+          "support": 186,
+          "predicted_positive": 5427
+        },
+        "pride": {
+          "f1": 0.00599138738064033,
+          "support": 16,
+          "predicted_positive": 5325
+        },
+        "realization": {
+          "f1": 0.052045944005743,
+          "support": 145,
+          "predicted_positive": 5427
+        },
+        "relief": {
+          "f1": 0.004051565377532229,
+          "support": 11,
+          "predicted_positive": 5419
+        },
+        "remorse": {
+          "f1": 0.020426773664052527,
+          "support": 56,
+          "predicted_positive": 5427
+        },
+        "sadness": {
+          "f1": 0.05604454823064487,
+          "support": 156,
+          "predicted_positive": 5411
+        },
+        "surprise": {
+          "f1": 0.05064655172413793,
+          "support": 141,
+          "predicted_positive": 5427
+        },
+        "neutral": {
+          "f1": 0.49542556140837263,
+          "support": 1787,
+          "predicted_positive": 5427
+        }
+      }
+    }
+  },
+  "DistilBERT": {
+    "validation_macro_f1": 0.08327175831572939,
+    "training_samples": 32,
+    "validation_samples": 32,
+    "training_split_samples": 43410,
+    "validation_split_samples": 5426,
+    "full_split_training": false,
+    "test_samples": 5427,
+    "test_split_samples": 5427,
+    "test": {
+      "threshold": 0.1,
+      "accuracy_definition": "subset_accuracy (all labels for a sample must match exactly)",
+      "macro_f1": 0.07482442019603729,
+      "micro_f1": 0.07996967495340683,
+      "weighted_f1": 0.20350456702337785,
+      "precision_macro": 0.04165021453578667,
+      "recall_macro": 1.0,
+      "subset_accuracy": 0.0,
+      "hamming_loss": 0.9583497854642133,
+      "per_class": {
+        "admiration": {
+          "f1": 0.16995447647951442,
+          "support": 504,
+          "predicted_positive": 5427
+        },
+        "amusement": {
+          "f1": 0.09277807063784924,
+          "support": 264,
+          "predicted_positive": 5427
+        },
+        "anger": {
+          "f1": 0.0704,
+          "support": 198,
+          "predicted_positive": 5427
+        },
+        "annoyance": {
+          "f1": 0.11136244997389942,
+          "support": 320,
+          "predicted_positive": 5427
+        },
+        "approval": {
+          "f1": 0.12149532710280374,
+          "support": 351,
+          "predicted_positive": 5427
+        },
+        "caring": {
+          "f1": 0.04854368932038835,
+          "support": 135,
+          "predicted_positive": 5427
+        },
+        "confusion": {
+          "f1": 0.054838709677419356,
+          "support": 153,
+          "predicted_positive": 5427
+        },
+        "curiosity": {
+          "f1": 0.09945718788303275,
+          "support": 284,
+          "predicted_positive": 5427
+        },
+        "desire": {
+          "f1": 0.03012704174228675,
+          "support": 83,
+          "predicted_positive": 5427
+        },
+        "disappointment": {
+          "f1": 0.05414126927214055,
+          "support": 151,
+          "predicted_positive": 5427
+        },
+        "disapproval": {
+          "f1": 0.09378292939936776,
+          "support": 267,
+          "predicted_positive": 5427
+        },
+        "disgust": {
+          "f1": 0.04432432432432432,
+          "support": 123,
+          "predicted_positive": 5427
+        },
+        "embarrassment": {
+          "f1": 0.013543191800878478,
+          "support": 37,
+          "predicted_positive": 5427
+        },
+        "excitement": {
+          "f1": 0.03725135623869801,
+          "support": 103,
+          "predicted_positive": 5427
+        },
+        "fear": {
+          "f1": 0.028337874659400544,
+          "support": 78,
+          "predicted_positive": 5427
+        },
+        "gratitude": {
+          "f1": 0.12182038414950684,
+          "support": 352,
+          "predicted_positive": 5427
+        },
+        "grief": {
+          "f1": 0.0022087244616234127,
+          "support": 6,
+          "predicted_positive": 5427
+        },
+        "joy": {
+          "f1": 0.0576234788833214,
+          "support": 161,
+          "predicted_positive": 5427
+        },
+        "love": {
+          "f1": 0.08402471315092674,
+          "support": 238,
+          "predicted_positive": 5427
+        },
+        "nervousness": {
+          "f1": 0.008440366972477064,
+          "support": 23,
+          "predicted_positive": 5427
+        },
+        "optimism": {
+          "f1": 0.06627471940138963,
+          "support": 186,
+          "predicted_positive": 5427
+        },
+        "pride": {
+          "f1": 0.005879110784493846,
+          "support": 16,
+          "predicted_positive": 5427
+        },
+        "realization": {
+          "f1": 0.052045944005743,
+          "support": 145,
+          "predicted_positive": 5427
+        },
+        "relief": {
+          "f1": 0.004045605001838912,
+          "support": 11,
+          "predicted_positive": 5427
+        },
+        "remorse": {
+          "f1": 0.020426773664052527,
+          "support": 56,
+          "predicted_positive": 5427
+        },
+        "sadness": {
+          "f1": 0.05588393336915637,
+          "support": 156,
+          "predicted_positive": 5427
+        },
+        "surprise": {
+          "f1": 0.05064655172413793,
+          "support": 141,
+          "predicted_positive": 5427
+        },
+        "neutral": {
+          "f1": 0.49542556140837263,
+          "support": 1787,
+          "predicted_positive": 5427
+        }
+      }
+    }
+  },
+  "status": "evaluated",
+  "evaluation_scope": "full official test split; smoke-trained models",
+  "selected_model": {
+    "status": "smoke_only_not_promotable",
+    "model": null,
+    "smoke_best_model": "BERT",
+    "checkpoint": "C:\\Users\\ramya\\OneDrive\\Desktop\\EmoSense-AI\\models\\bert",
+    "selection_basis": "validation macro F1; test scores were not used for model selection",
+    "full_split_training": false
+  }
+}
