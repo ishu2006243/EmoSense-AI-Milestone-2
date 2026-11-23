@@ -70,6 +70,10 @@ export const api = {
 
   // Dashboard
   getDashboardStats: () => request('/dashboard/stats', { method: 'GET' }),
+  // Dashboard
+
+// Recommendation Feedback
+
 
   // Health
   checkHealth: () => request('/health', { method: 'GET' }),

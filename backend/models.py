@@ -173,3 +173,28 @@ class HealthResponse(BaseModel):
     service: str
     database_connected: bool
     database_details: str
+
+
+
+class FeedbackRequest(BaseModel):
+    analysis_id: int = Field(..., gt=0)
+    recommendation_id: str = Field(..., min_length=1, max_length=100)
+    is_helpful: bool
+    rating: int = Field(..., ge=1, le=5)
+    comment: Optional[str] = Field(None, max_length=1000)
+
+    @field_validator("recommendation_id")
+    @classmethod
+    def validate_recommendation_id(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError("Recommendation ID cannot be empty.")
+        return value
+
+    @field_validator("comment")
+    @classmethod
+    def clean_comment(cls, value: Optional[str]):
+        if value is not None:
+            value = value.strip()
+            return value or None
+        return value
