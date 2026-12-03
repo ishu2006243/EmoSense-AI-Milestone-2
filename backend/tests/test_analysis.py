@@ -2,7 +2,11 @@ import pytest
 from preprocessing import preprocess_text, clean_text, expand_contractions
 from sentiment import analyze_sentiment
 from emotion_detection import detect_emotion
-from recommendations import get_recommendations, AI_ESTIMATE_DISCLAIMER
+from recommendations import (
+    get_recommendations,
+    get_milestone3_recommendations,
+    AI_ESTIMATE_DISCLAIMER
+)
 from safety import detect_urgent_self_harm_risk
 
 
@@ -89,6 +93,55 @@ def test_recommendations_generation():
     assert "action_steps" in recs[0]
     assert len(recs[0]["action_steps"]) > 0
     assert AI_ESTIMATE_DISCLAIMER
+
+
+def test_milestone3_recommendations_use_top_three_emotions():
+    scores = {
+        "joy": 0.08,
+        "sadness": 0.07,
+        "fear": 0.06,
+        "neutral": 0.01,
+    }
+
+    recommendations = get_milestone3_recommendations(scores)
+
+    assert {item["emotion"] for item in recommendations} == {
+        "joy",
+        "sadness",
+        "fear",
+    }
+    assert all("emotion_score" in item for item in recommendations)
+    assert [item["title"] for item in recommendations] == [
+        "Capture Your Happy Moment",
+        "Share Your Happiness",
+        "Gentle Journaling",
+        "Take a Short Walk",
+        "Ground Yourself",
+    ]
+
+
+def test_milestone3_maps_goemotions_labels_to_matching_recommendations():
+    recommendations = get_milestone3_recommendations({
+        "admiration": 0.9,
+        "annoyance": 0.8,
+        "disappointment": 0.7,
+        "neutral": 0.1,
+    })
+
+    assert [item["title"] for item in recommendations] == [
+        "Capture Your Happy Moment",
+        "Share Your Happiness",
+        "Slow Breathing",
+        "Gentle Journaling",
+        "Take a Short Walk",
+    ]
+    assert [item["emotion"] for item in recommendations] == [
+        "admiration",
+        "admiration",
+        "annoyance",
+        "disappointment",
+        "disappointment",
+    ]
 
 
 @pytest.mark.parametrize(

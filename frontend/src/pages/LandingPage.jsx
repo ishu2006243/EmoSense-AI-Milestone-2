@@ -52,7 +52,7 @@ export const LandingPage = () => {
             "{sampleText}"
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--lavender-soft)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1rem', background: 'var(--lavender-soft)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
             <div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>KEY EMOTIONAL TONES</div>
               <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
@@ -128,7 +128,7 @@ export const LandingPage = () => {
           <h2 style={{ fontSize: '2.2rem', marginBottom: '0.75rem' }}>How EmoSense AI Works</h2>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '3.5rem' }}>Three thoughtful steps from unstructured text to inner harmony</p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '2rem', textAlign: 'left' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '2rem', textAlign: 'left' }}>
             <div style={{ padding: '1.5rem', borderLeft: '3px solid var(--primary)', background: 'var(--surface-alt)', borderRadius: '0 var(--radius-md) var(--radius-md) 0' }}>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-lavender)', marginBottom: '0.5rem' }}>01</div>
               <h4 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>Express Your Thoughts</h4>

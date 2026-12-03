@@ -1,32 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  History, Search, Filter, Trash2, Calendar, 
-  ArrowRight, PenTool, AlertCircle, RefreshCw 
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Download,
+  FileText,
+  Filter,
+  History,
+  Loader2,
+  PenTool,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { api } from '../services/api';
 import EmotionBadge from '../components/EmotionBadge';
 import SentimentIndicator from '../components/SentimentIndicator';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { filterHistoryRecords } from '../utils/history';
+
+const HISTORY_PAGE_SIZE = 200;
+
+function formatAnalysisDate(value) {
+  if (!value) return 'Date unavailable';
+  const date = new Date(String(value).replace(' ', 'T'));
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString();
+}
+
+function getRecommendationTitle(recommendation) {
+  if (typeof recommendation === 'string') return recommendation;
+  return recommendation?.title || recommendation?.category || 'Personalized recommendation';
+}
 
 export const HistoryPage = () => {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [sentimentFilter, setSentimentFilter] = useState('');
   const [emotionFilter, setEmotionFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+  const [downloading, setDownloading] = useState('');
 
   const fetchHistory = async () => {
     try {
       setLoading(true);
       setError('');
-      const params = {};
-      if (sentimentFilter) params.sentiment = sentimentFilter;
-      if (emotionFilter) params.emotion = emotionFilter;
-      const data = await api.getHistory(params);
-      setRecords(data);
+      const allRecords = [];
+      let offset = 0;
+      let page;
+
+      do {
+        page = await api.getHistory({
+          limit: HISTORY_PAGE_SIZE,
+          offset,
+        });
+        if (!Array.isArray(page)) {
+          throw new Error('The history response was not in the expected format.');
+        }
+        allRecords.push(...page);
+        offset += page.length;
+      } while (page.length === HISTORY_PAGE_SIZE);
+
+      setRecords(allRecords);
     } catch (err) {
       setError(err.message || 'Failed to fetch analysis history.');
     } finally {
@@ -36,143 +79,280 @@ export const HistoryPage = () => {
 
   useEffect(() => {
     fetchHistory();
-  }, [sentimentFilter, emotionFilter]);
+  }, []);
 
-  const handleDelete = async (e, id) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const filteredRecords = useMemo(
+    () => filterHistoryRecords(records, {
+      searchTerm,
+      emotionFilter,
+      sentimentFilter,
+      dateFilter,
+      startDate,
+      endDate,
+    }),
+    [
+      records,
+      searchTerm,
+      emotionFilter,
+      sentimentFilter,
+      dateFilter,
+      startDate,
+      endDate,
+    ]
+  );
 
-    if (!window.confirm('Are you sure you want to delete this analysis record? This action cannot be undone.')) {
+  const handleDelete = async (event, id) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!window.confirm('Delete this analysis record? This action cannot be undone.')) {
       return;
     }
 
     try {
       setDeletingId(id);
       await api.deleteRecord(id);
-      setRecords((prev) => prev.filter((r) => r.id !== id));
+      setRecords((current) => current.filter((record) => record.id !== id));
     } catch (err) {
-      alert(`Could not delete record: ${err.message}`);
+      setActionError(`Could not delete the record: ${err.message}`);
     } finally {
       setDeletingId(null);
     }
   };
 
-  const filteredRecords = records.filter((r) => {
-    if (!searchTerm.trim()) return true;
-    const query = searchTerm.toLowerCase();
-    return (
-      r.original_text.toLowerCase().includes(query) ||
-      r.primary_emotion.toLowerCase().includes(query) ||
-      r.sentiment.toLowerCase().includes(query)
-    );
-  });
+  const handleExport = async (format) => {
+    setDownloading(format);
+    setDownloadError('');
+    try {
+      if (format === 'csv') {
+        await api.downloadCsv();
+      } else {
+        await api.downloadPdf();
+      }
+    } catch (err) {
+      setDownloadError(err.message || `Could not download the ${format.toUpperCase()} report.`);
+    } finally {
+      setDownloading('');
+    }
+  };
+
+  const hasActiveFilters = Boolean(
+    searchTerm || sentimentFilter || emotionFilter ||
+    dateFilter !== 'all' || startDate || endDate
+  );
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    setSentimentFilter('');
+    setEmotionFilter('');
+    setDateFilter('all');
+    setStartDate('');
+    setEndDate('');
+  };
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+    <section className="history-page">
+      <header className="history-page-header">
         <div>
-          <h1 style={{ fontSize: '2.2rem', marginBottom: '0.25rem' }}>Reflection History</h1>
-          <p style={{ color: 'var(--text-secondary)' }}>
-            Review past emotional analyses, identify growth trends, and revisit self-care guidance.
+          <div className="history-eyebrow">
+            <History size={16} />
+            Your reflection journey
+          </div>
+          <h1>Reflection History</h1>
+          <p>
+            Revisit your emotional insights, notice patterns, and return to
+            recommendations that supported you.
           </p>
         </div>
+        <div className="history-header-actions">
+          <button
+            type="button"
+            className="btn-secondary history-export-button"
+            onClick={() => handleExport('csv')}
+            disabled={Boolean(downloading)}
+          >
+            {downloading === 'csv'
+              ? <Loader2 size={17} className="animate-spin" />
+              : <Download size={17} />}
+            {downloading === 'csv' ? 'Preparing CSV…' : 'Export CSV'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary history-export-button"
+            onClick={() => handleExport('pdf')}
+            disabled={Boolean(downloading)}
+          >
+            {downloading === 'pdf'
+              ? <Loader2 size={17} className="animate-spin" />
+              : <FileText size={17} />}
+            {downloading === 'pdf' ? 'Preparing PDF…' : 'Export PDF'}
+          </button>
+          <Link to="/analyze" className="btn-primary history-new-analysis">
+            <PenTool size={17} />
+            New Analysis
+          </Link>
+        </div>
+      </header>
 
-        <Link to="/analyze" className="btn-primary" style={{ padding: '0.75rem 1.6rem' }}>
-          <PenTool size={16} /> New Analysis
-        </Link>
-      </div>
+      <div className="history-toolbar glass-card">
+        <div className="history-search">
+          <label className="sr-only" htmlFor="history-search">Search history</label>
+          <Search size={18} aria-hidden="true" />
+          <input
+            id="history-search"
+            type="search"
+            placeholder="Search text, emotion, or sentiment…"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              className="history-clear-search"
+              onClick={() => setSearchTerm('')}
+              aria-label="Clear search"
+              title="Clear search"
+            >
+              <X size={17} />
+            </button>
+          )}
+        </div>
 
-      {/* Filter and Search Bar */}
-      <div className="glass-card" style={{ padding: '1.25rem 1.5rem', marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Search Box */}
-          <div style={{ position: 'relative', flex: '1 1 260px' }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              placeholder="Search reflections by keywords..."
-              className="form-input"
-              style={{ paddingLeft: '36px', height: '42px', fontSize: '0.9rem' }}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          {/* Filters */}
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Filter size={15} style={{ color: 'var(--text-muted)' }} />
-              <select
-                className="form-select"
-                style={{ height: '42px', padding: '0 1rem', fontSize: '0.88rem' }}
-                value={sentimentFilter}
-                onChange={(e) => setSentimentFilter(e.target.value)}
-              >
-                <option value="">All Sentiments</option>
-                <option value="positive">Positive</option>
-                <option value="negative">Negative</option>
-                <option value="neutral">Neutral</option>
-              </select>
-            </div>
-
+        <div className="history-filters">
+          <label className="history-filter">
+            <span><Filter size={15} /> Emotion</span>
             <select
               className="form-select"
-              style={{ height: '42px', padding: '0 1rem', fontSize: '0.88rem' }}
               value={emotionFilter}
-              onChange={(e) => setEmotionFilter(e.target.value)}
+              onChange={(event) => setEmotionFilter(event.target.value)}
             >
-              <option value="">All Emotions</option>
+              <option value="">All emotions</option>
               <option value="happiness">Happiness</option>
               <option value="sadness">Sadness</option>
               <option value="anger">Anger</option>
-              <option value="fear">Fear / Anxiety</option>
+              <option value="fear">Fear</option>
               <option value="surprise">Surprise</option>
               <option value="neutral">Neutral</option>
             </select>
+          </label>
 
-            {(sentimentFilter || emotionFilter || searchTerm) && (
-              <button
-                onClick={() => {
-                  setSentimentFilter('');
-                  setEmotionFilter('');
-                  setSearchTerm('');
-                }}
-                className="btn-outline"
-                style={{ height: '42px', padding: '0 0.9rem', fontSize: '0.82rem' }}
-              >
-                Reset
-              </button>
-            )}
+          <label className="history-filter">
+            <span><Filter size={15} /> Sentiment</span>
+            <select
+              className="form-select"
+              value={sentimentFilter}
+              onChange={(event) => setSentimentFilter(event.target.value)}
+            >
+              <option value="">All sentiments</option>
+              <option value="positive">Positive</option>
+              <option value="negative">Negative</option>
+              <option value="neutral">Neutral</option>
+            </select>
+          </label>
+
+          <label className="history-filter">
+            <span><Calendar size={15} /> Date</span>
+            <select
+              className="form-select"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+            >
+              <option value="all">Any time</option>
+              <option value="today">Today</option>
+              <option value="last7">Last 7 days</option>
+              <option value="last30">Last 30 days</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </label>
+        </div>
+
+        {dateFilter === 'custom' && (
+          <div className="history-custom-range">
+            <label>
+              <span>From</span>
+              <input
+                className="form-input"
+                type="date"
+                value={startDate}
+                onChange={(event) => setStartDate(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>To</span>
+              <input
+                className="form-input"
+                type="date"
+                value={endDate}
+                onChange={(event) => setEndDate(event.target.value)}
+              />
+            </label>
           </div>
+        )}
+
+        <div className="history-toolbar-footer">
+          <span aria-live="polite">
+            {loading
+              ? 'Loading reflections…'
+              : `${filteredRecords.length} of ${records.length} reflections`}
+          </span>
+          {hasActiveFilters && (
+            <button type="button" className="history-reset-button" onClick={resetFilters}>
+              <RefreshCw size={14} />
+              Reset filters
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Loading & Error States */}
-      {loading ? (
-        <LoadingSpinner text="Fetching your recorded reflections..." />
-      ) : error ? (
-        <div className="alert-error">
+      {downloadError && (
+        <div className="alert-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{downloadError}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="alert-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="alert-error history-alert" role="alert">
           <AlertCircle size={18} />
           <span>{error}</span>
+          <button type="button" className="btn-outline" onClick={fetchHistory}>
+            <RefreshCw size={15} /> Retry
+          </button>
         </div>
-      ) : filteredRecords.length === 0 ? (
-        <div className="empty-state">
+      )}
+
+      {loading ? (
+        <LoadingSpinner text="Fetching your recorded reflections..." />
+      ) : error && records.length === 0 ? null : filteredRecords.length === 0 ? (
+        <div className="empty-state history-empty">
           <div className="empty-icon">
             <History size={28} />
           </div>
           <h3>{records.length === 0 ? 'No Reflections Saved Yet' : 'No Matching Reflections Found'}</h3>
           <p>
             {records.length === 0
-              ? 'Begin tracking your emotional well-being by creating your very first text analysis.'
-              : 'Try clearing your search terms or filter selections to view your recorded history.'}
+              ? 'Begin tracking your emotional well-being by creating your first text analysis.'
+              : 'Try a different search or reset your filters to see more reflections.'}
           </p>
-          <Link to="/analyze" className="btn-primary">
-            Analyze New Reflection <ArrowRight size={16} />
-          </Link>
+          {records.length === 0 ? (
+            <Link to="/analyze" className="btn-primary">
+              Analyze a Reflection <ArrowRight size={16} />
+            </Link>
+          ) : (
+            <button type="button" className="btn-outline" onClick={resetFilters}>
+              Reset filters
+            </button>
+          )}
         </div>
       ) : (
-        /* History Card List */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="history-list">
           {filteredRecords.map((item) => {
             const transformer = item.analysis_metadata?.transformer;
             const detectedEmotions = transformer?.available && Array.isArray(transformer.predictions)
@@ -181,79 +361,108 @@ export const HistoryPage = () => {
             const modelUsed = transformer?.available
               ? transformer.model?.name || transformer.model?.architecture || 'Transformer'
               : 'Lexical baseline';
+            const score = item.emotion_scores?.[item.primary_emotion];
+            const confidence = typeof score === 'number' && Number.isFinite(score)
+              ? score
+              : undefined;
+            const recommendations = Array.isArray(item.recommendations)
+              ? item.recommendations
+              : [];
 
             return (
-              <div
-                key={item.id}
-                className="glass-card"
-                style={{
-                  padding: '1.25rem 1.5rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.85rem',
-                  position: 'relative',
-                }}
-              >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  <Calendar size={14} />
-                  <span>{item.created_at ? new Date(item.created_at).toLocaleString() : 'Recent'}</span>
-                  <span>•</span>
-                  <span>ID #{item.id}</span>
+              <article className="history-card glass-card" key={item.id}>
+                <div className="history-card-header">
+                  <div className="history-record-date">
+                    <Calendar size={15} />
+                    <time>{formatAnalysisDate(item.created_at)}</time>
+                    <span className="history-record-id">ID #{item.id}</span>
+                  </div>
+                  <div className="history-card-badges">
+                    <EmotionBadge emotion={item.primary_emotion} score={confidence} size="sm" />
+                    <SentimentIndicator
+                      sentiment={item.sentiment}
+                      compound={typeof item.compound_score === 'number' ? item.compound_score : undefined}
+                      size="sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={(event) => handleDelete(event, item.id)}
+                      className="history-delete-button"
+                      title="Delete record"
+                      aria-label={`Delete analysis ${item.id}`}
+                      disabled={deletingId === item.id}
+                    >
+                      {deletingId === item.id
+                        ? <Loader2 size={16} className="animate-spin" />
+                        : <Trash2 size={16} />}
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <EmotionBadge emotion={item.primary_emotion} size="sm" />
-                  <SentimentIndicator sentiment={item.sentiment} compound={item.compound_score} size="sm" />
-                  <button
-                    onClick={(e) => handleDelete(e, item.id)}
-                    className="btn-outline"
-                    style={{ padding: '0.35rem 0.65rem', border: 'none', color: '#EF4444' }}
-                    title="Delete record"
-                    disabled={deletingId === item.id}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                <div className="history-card-content">
+                  <div className="history-reflection">
+                    <h2>Original reflection</h2>
+                    <p>{item.original_text || 'No original text was stored.'}</p>
+                    <div className="history-model-note">
+                      <span>
+                        Emotion confidence:{' '}
+                        <strong>
+                          {confidence === undefined ? 'Unavailable' : `${(confidence * 100).toFixed(0)}%`}
+                        </strong>
+                      </span>
+                      <span>Model: {modelUsed}</span>
+                      {detectedEmotions.length > 0 && (
+                        <span>
+                          AI detections: {detectedEmotions.map(({ emotion, confidence: detectionScore }) => (
+                            `${emotion || 'Emotion'} ${Number.isFinite(detectionScore)
+                              ? `${(detectionScore * 100).toFixed(0)}%`
+                              : 'score unavailable'}`
+                          )).join(', ')}
+                        </span>
+                      )}
+                      {transformer?.available && detectedEmotions.length === 0 && (
+                        <span>No transformer emotion passed the threshold</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <aside className="history-recommendations">
+                    <h2>Recommendations</h2>
+                    {recommendations.length > 0 ? (
+                      <>
+                        <ul>
+                          {recommendations.slice(0, 2).map((recommendation, index) => (
+                            <li key={recommendation?.id || recommendation?.recommendation_id || index}>
+                              <strong>{getRecommendationTitle(recommendation)}</strong>
+                              {recommendation?.description && (
+                                <span>{recommendation.description}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        {recommendations.length > 2 && (
+                          <span className="history-more-recommendations">
+                            +{recommendations.length - 2} more in details
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <p className="history-no-recommendations">No recommendations recorded.</p>
+                    )}
+                  </aside>
                 </div>
-              </div>
 
-              <p style={{ fontSize: '1rem', color: 'var(--text-main)', fontStyle: 'italic', lineHeight: '1.5' }}>
-                "{item.original_text.length > 250 ? item.original_text.slice(0, 250) + '...' : item.original_text}"
-              </p>
-
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                <strong>Model used:</strong> {modelUsed}
-                {detectedEmotions.length > 0 ? (
-                  <span>
-                    {' · Detected emotions: '}
-                    {detectedEmotions.map(({ emotion, confidence }) => `${emotion} ${(confidence * 100).toFixed(0)}%`).join(', ')}
-                  </span>
-                ) : transformer?.available ? (
-                  <span> · No transformer emotion met the threshold</span>
-                ) : null}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
-                <Link
-                  to={`/results/${item.id}`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    color: 'var(--primary)',
-                    fontWeight: 600,
-                    fontSize: '0.88rem',
-                  }}
-                >
-                  View Full Synthesis & Recommendations <ArrowRight size={15} />
-                </Link>
-              </div>
-            </div>
+                <div className="history-card-footer">
+                  <Link to={`/results/${item.id}`} className="history-details-link">
+                    View details and recommendations <ArrowRight size={15} />
+                  </Link>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

@@ -1,7 +1,10 @@
 
 import os
 import json
+import csv
 import logging
+import io
+from datetime import datetime
 from uuid import uuid4
 from typing import Optional, Dict, Any
 
@@ -13,9 +16,23 @@ from fastapi import (
     Query,
     Path
 )
+from fastapi.responses import Response, StreamingResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle
+)
+from xml.sax.saxutils import escape
 
 # --------------------------------------------------
 # LOCAL MODULES
@@ -49,10 +66,13 @@ from auth import (
 from preprocessing import preprocess_text
 from sentiment import analyze_sentiment
 from emotion_detection import detect_emotion
+
 from recommendations import (
     get_recommendations,
+    get_milestone3_recommendations,
     AI_ESTIMATE_DISCLAIMER
 )
+
 from safety import detect_urgent_self_harm_risk
 from transformer_emotion import predict_transformer_emotions
 
@@ -110,19 +130,12 @@ app = FastAPI(
 # CORS CONFIGURATION
 # --------------------------------------------------
 
-
-# --------------------------------------------------
-# CORS CONFIGURATION
-# --------------------------------------------------
-
-# Allowed frontend URLs
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5174",
     "http://127.0.0.1:5174",
     "http://localhost:3000",
 ]
 
-# Read additional origins from .env
 raw_cors = os.getenv("CORS_ORIGINS", "")
 
 environment_origins = [
@@ -131,7 +144,6 @@ environment_origins = [
     if origin.strip()
 ]
 
-# Combine default and environment origins
 origins = list(dict.fromkeys(
     DEFAULT_CORS_ORIGINS + environment_origins
 ))
@@ -145,6 +157,7 @@ app.add_middleware(
 )
 
 logger.info("CORS allowed origins: %s", origins)
+
 
 # --------------------------------------------------
 # HELPER FUNCTIONS
@@ -494,26 +507,46 @@ def analyze_text(
     neu_score = sentiment_data["neutral_score"]
     comp_score = sentiment_data["compound_score"]
 
-    # 3. Emotion detection
+    # 3. Baseline emotion detection
     baseline_emotion_data = detect_emotion(
         text,
         sentiment_compound=comp_score
     )
 
-    transformer_data = predict_transformer_emotions(text)
+    # 4. Transformer emotion detection
+    transformer_data = predict_transformer_emotions(
+        preprocessed["cleaned_text"]
+    )
 
-    if (
-        transformer_data["available"]
-        and transformer_data["primary_emotion"] is not None
-    ):
-        primary_emotion = transformer_data["primary_emotion"]
-        emotion_scores = transformer_data["mapped_scores"]
+    # 5. Select primary emotion
+    # Transformer takes priority when valid mapped scores are available.
+
+    transformer_mapped_scores = transformer_data.get(
+        "mapped_scores", {}
+    )
+
+    use_transformer = (
+        transformer_data.get("available", False)
+        and isinstance(transformer_mapped_scores, dict)
+        and bool(transformer_mapped_scores)
+    )
+
+    if use_transformer:
+
+        primary_emotion = max(
+            transformer_mapped_scores,
+            key=transformer_mapped_scores.get
+        )
+
+        emotion_scores = transformer_mapped_scores.copy()
 
     else:
+
         primary_emotion = baseline_emotion_data["primary_emotion"]
+
         emotion_scores = baseline_emotion_data["emotion_scores"]
 
-    # 4. Analysis metadata
+    # 6. Analysis metadata
     analysis_metadata = {
         "consent_given": req.consent,
 
@@ -530,7 +563,7 @@ def analyze_text(
             "predictions": transformer_data["emotions"],
             "scores": transformer_data["scores"],
             "emotion_scores": transformer_data["scores"],
-            "mapped_scores": transformer_data["mapped_scores"]
+            "mapped_scores": transformer_mapped_scores
         },
 
         "urgent_safety": {
@@ -541,35 +574,79 @@ def analyze_text(
         }
     }
 
-    # 5. Well-being recommendations
-    recommendations = (
-        []
-        if urgent_safety_triggered
-        else get_recommendations(primary_emotion, sentiment_label)
-    )
+    # 7. Well-being recommendations
+    if urgent_safety_triggered:
 
-    for recommendation in recommendations:
-        recommendation["id"] = (
-            f"REC-{uuid4().hex[:12].upper()}"
+        recommendations = []
+
+    elif use_transformer:
+
+        # The recommendation engine uses original GoEmotions labels.
+        # Do not pass mapped labels such as happiness or fear here.
+
+        transformer_scores = transformer_data.get("scores", {})
+
+        if isinstance(transformer_scores, dict) and transformer_scores:
+
+            top_three_emotion_scores = dict(
+                sorted(
+                    transformer_scores.items(),
+                    key=lambda item: item[1],
+                    reverse=True
+                )[:3]
+            )
+
+            recommendations = get_milestone3_recommendations(
+                top_three_emotion_scores
+            )
+
+        else:
+
+            recommendations = get_recommendations(
+                primary_emotion,
+                sentiment_label
+            )
+
+    else:
+
+        recommendations = get_recommendations(
+            primary_emotion,
+            sentiment_label
         )
 
-    # 6. Explanatory details
+    # Add unique IDs to recommendations
+    for recommendation in recommendations:
+
+        recommendation_id = f"REC-{uuid4().hex[:10].upper()}"
+
+        recommendation["recommendation_id"] = recommendation_id
+        recommendation["id"] = recommendation_id
+
+    # 8. Explanatory details
     explanation = {
-        "emotion_explanation": baseline_emotion_data.get("explanation"),
+        "emotion_explanation": (
+            transformer_data.get("message")
+            if use_transformer
+            else baseline_emotion_data.get("explanation")
+        ),
+
         "confidence": emotion_scores.get(primary_emotion),
+
         "sentiment_drivers": sentiment_data.get(
             "influential_words",
             []
         ),
+
         "disclaimer": AI_ESTIMATE_DISCLAIMER,
+
         "model": (
             transformer_data["model"]
-            if transformer_data["available"]
+            if use_transformer
             else "lexical baseline"
         )
     }
 
-    # 7. Save analysis in database
+    # 9. Save analysis in database
     user_id = current_user["id"]
 
     with get_db_cursor() as cur:
@@ -690,7 +767,10 @@ def submit_feedback(
                 item
                 for item in recommendations
                 if isinstance(item, dict)
-                and item.get("id") == req.recommendation_id
+                and req.recommendation_id in {
+                    item.get("recommendation_id"),
+                    item.get("id")
+                }
             ),
             None
         )
@@ -852,6 +932,7 @@ def get_feedback_analytics(
     rating_total = 0
 
     for row in rows:
+
         rating = int(row["rating"])
 
         if 1 <= rating <= 5:
@@ -860,20 +941,25 @@ def get_feedback_analytics(
 
     return {
         "total_feedback": total,
+
         "average_rating": (
             round(rating_total / total, 2)
             if total else 0.0
         ),
+
         "helpful_count": helpful,
         "not_helpful_count": not_helpful,
+
         "helpful_percentage": (
             round(helpful / total * 100, 2)
             if total else 0.0
         ),
+
         "not_helpful_percentage": (
             round(not_helpful / total * 100, 2)
             if total else 0.0
         ),
+
         "rating_distribution": rating_distribution
     }
 
@@ -891,12 +977,15 @@ def get_analysis_history(
         None,
         description="Filter by sentiment: positive, negative, neutral"
     ),
+
     emotion: Optional[str] = Query(
         None,
         description="Filter by primary emotion"
     ),
+
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
+
     current_user: dict = Depends(get_current_user)
 ):
 
@@ -925,44 +1014,473 @@ def get_analysis_history(
     params = [user_id]
 
     if sentiment:
+
         query += " AND LOWER(sentiment) = %s"
+
         params.append(sentiment.strip().lower())
 
     if emotion:
+
         query += " AND LOWER(primary_emotion) = %s"
+
         params.append(emotion.strip().lower())
 
     query += " ORDER BY created_at DESC LIMIT %s OFFSET %s;"
+
     params.extend([limit, offset])
 
     with get_db_cursor() as cur:
+
         cur.execute(query, tuple(params))
+
         rows = cur.fetchall()
 
     results = []
 
     for r in rows:
+
         results.append({
             "id": r["id"],
             "user_id": r["user_id"],
             "original_text": r["original_text"],
             "processed_text": r["processed_text"],
             "sentiment": r["sentiment"],
+
             "positive_score": float(r["positive_score"]),
             "negative_score": float(r["negative_score"]),
             "neutral_score": float(r["neutral_score"]),
             "compound_score": float(r["compound_score"]),
+
             "primary_emotion": r["primary_emotion"],
-            "emotion_scores": _safe_json_parse(r["emotion_scores"]),
-            "recommendations": _safe_json_parse(r["recommendations"]),
+
+            "emotion_scores": _safe_json_parse(
+                r["emotion_scores"]
+            ),
+
+            "recommendations": _safe_json_parse(
+                r["recommendations"]
+            ),
+
             "analysis_metadata": _safe_json_parse(
                 r.get("analysis_metadata")
             ),
+
             "created_at": str(r["created_at"])
             if r.get("created_at") else None
         })
 
     return results
+
+
+@app.get(
+    "/analysis-history/export/csv",
+    response_class=StreamingResponse,
+    tags=["Analysis"]
+)
+def export_analysis_history_csv(
+    current_user: dict = Depends(get_current_user)
+):
+    user_id = current_user["id"]
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                id,
+                user_id,
+                original_text,
+                processed_text,
+                sentiment,
+                positive_score,
+                negative_score,
+                neutral_score,
+                compound_score,
+                primary_emotion,
+                emotion_scores,
+                recommendations,
+                created_at
+            FROM analysis_results
+            WHERE user_id = %s
+            ORDER BY created_at DESC;
+            """,
+            (user_id,)
+        )
+        rows = cur.fetchall()
+
+    headers = [
+        "Analysis ID",
+        "User ID",
+        "Original Text",
+        "Processed Text",
+        "Sentiment",
+        "Positive Score",
+        "Negative Score",
+        "Neutral Score",
+        "Compound Score",
+        "Primary Emotion",
+        "Emotion Scores",
+        "Recommendations",
+        "Created At"
+    ]
+
+    def generate_csv():
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(headers)
+        yield buffer.getvalue()
+
+        buffer.seek(0)
+        buffer.truncate(0)
+
+        for row in rows:
+            writer.writerow([
+                row["id"],
+                row["user_id"],
+                row["original_text"],
+                row["processed_text"],
+                row["sentiment"],
+                row["positive_score"],
+                row["negative_score"],
+                row["neutral_score"],
+                row["compound_score"],
+                row["primary_emotion"],
+                json.dumps(
+                    _safe_json_parse(row["emotion_scores"]),
+                    ensure_ascii=False
+                ),
+                json.dumps(
+                    _safe_json_parse(row["recommendations"]),
+                    ensure_ascii=False
+                ),
+                row["created_at"]
+            ])
+            yield buffer.getvalue()
+            buffer.seek(0)
+            buffer.truncate(0)
+
+    return StreamingResponse(
+        generate_csv(),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition":
+                'attachment; filename="analysis_history.csv"'
+        }
+    )
+
+
+@app.get(
+    "/analysis-history/export/pdf",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Download the authenticated user's analysis report.",
+            "content": {
+                "application/pdf": {
+                    "schema": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            }
+        }
+    },
+    tags=["Analysis"]
+)
+def export_analysis_history_pdf(
+    current_user: dict = Depends(get_current_user)
+):
+    user_id = current_user["id"]
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                id,
+                original_text,
+                sentiment,
+                positive_score,
+                negative_score,
+                neutral_score,
+                compound_score,
+                primary_emotion,
+                emotion_scores,
+                recommendations,
+                analysis_metadata,
+                created_at
+            FROM analysis_results
+            WHERE user_id = %s
+            ORDER BY created_at DESC;
+            """,
+            (user_id,)
+        )
+        rows = cur.fetchall()
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="MoodMentorTitle",
+        parent=styles["Title"],
+        fontName="Helvetica-Bold",
+        fontSize=20,
+        leading=24,
+        textColor=colors.HexColor("#234E70"),
+        alignment=TA_CENTER,
+        spaceAfter=6
+    ))
+    styles.add(ParagraphStyle(
+        name="MoodMentorSubtitle",
+        parent=styles["Normal"],
+        fontSize=12,
+        leading=16,
+        textColor=colors.HexColor("#36566F"),
+        alignment=TA_CENTER,
+        spaceAfter=8
+    ))
+    styles.add(ParagraphStyle(
+        name="MoodMentorSection",
+        parent=styles["Heading2"],
+        fontSize=12,
+        leading=15,
+        textColor=colors.HexColor("#234E70"),
+        spaceBefore=9,
+        spaceAfter=4,
+        keepWithNext=True
+    ))
+    styles.add(ParagraphStyle(
+        name="MoodMentorBody",
+        parent=styles["BodyText"],
+        fontSize=9.5,
+        leading=13,
+        spaceAfter=4,
+        wordWrap="CJK"
+    ))
+    styles.add(ParagraphStyle(
+        name="MoodMentorSmall",
+        parent=styles["BodyText"],
+        fontSize=8,
+        leading=10,
+        textColor=colors.HexColor("#555555"),
+        alignment=TA_CENTER
+    ))
+
+    def safe_paragraph_text(value, fallback="Not available"):
+        if value is None or isinstance(value, (dict, list, tuple, set)):
+            return fallback
+
+        text = str(value).strip()
+        if not text:
+            return fallback
+
+        text = "".join(
+            character
+            for character in text
+            if character in "\t\n\r" or ord(character) >= 32
+        )
+        return escape(text).replace("\r\n", "\n").replace(
+            "\r", "\n"
+        ).replace("\n", "<br/>")
+
+    def score_table(scores, first_column_heading):
+        if not isinstance(scores, dict) or not scores:
+            return Paragraph("Not available", styles["MoodMentorBody"])
+
+        data = [[
+            Paragraph(f"<b>{escape(first_column_heading)}</b>", styles["MoodMentorBody"]),
+            Paragraph("<b>Score</b>", styles["MoodMentorBody"])
+        ]]
+        for label, score in sorted(scores.items(), key=lambda item: str(item[0])):
+            if isinstance(score, (int, float)):
+                score_text = f"{score:.3f}"
+            else:
+                score_text = safe_paragraph_text(score)
+            data.append([
+                Paragraph(safe_paragraph_text(label), styles["MoodMentorBody"]),
+                Paragraph(score_text, styles["MoodMentorBody"])
+            ])
+
+        table = Table(data, colWidths=[3.5 * inch, 1.5 * inch], repeatRows=1)
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAF1F6")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#234E70")),
+            ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#C7D3DD")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4)
+        ]))
+        return table
+
+    def explanation_text(metadata):
+        if not isinstance(metadata, dict):
+            return None
+
+        explanation = metadata.get("explanation")
+        if isinstance(explanation, str) and explanation.strip():
+            return explanation
+        if isinstance(explanation, dict):
+            explanation = explanation.get("emotion_explanation")
+            if isinstance(explanation, str) and explanation.strip():
+                return explanation
+
+        transformer = metadata.get("transformer")
+        if isinstance(transformer, dict):
+            message = transformer.get("message")
+            if isinstance(message, str) and message.strip():
+                return message
+
+        return None
+
+    story = [
+        Paragraph("MoodMentor AI", styles["MoodMentorTitle"]),
+        Paragraph("Emotional Well-being Analysis Report", styles["MoodMentorSubtitle"]),
+        Paragraph(
+            "Report generated: "
+            + safe_paragraph_text(datetime.now().astimezone().strftime(
+                "%B %d, %Y at %H:%M %Z"
+            )),
+            styles["MoodMentorSmall"]
+        ),
+        Spacer(1, 0.2 * inch)
+    ]
+
+    if not rows:
+        story.append(Paragraph(
+            "No analysis records were found for this account.",
+            styles["MoodMentorBody"]
+        ))
+
+    for row in rows:
+        story.append(Paragraph(
+            f"Analysis Record {safe_paragraph_text(row.get('id'))}",
+            styles["Heading1"]
+        ))
+        story.append(Paragraph(
+            "<b>Analysis date:</b> "
+            + safe_paragraph_text(row.get("created_at")),
+            styles["MoodMentorBody"]
+        ))
+
+        story.append(Paragraph("Original Analyzed Text", styles["MoodMentorSection"]))
+        story.append(Paragraph(
+            safe_paragraph_text(row.get("original_text")),
+            styles["MoodMentorBody"]
+        ))
+
+        story.append(Paragraph("Primary Detected Emotion", styles["MoodMentorSection"]))
+        story.append(Paragraph(
+            safe_paragraph_text(row.get("primary_emotion")),
+            styles["MoodMentorBody"]
+        ))
+
+        story.append(Paragraph("Emotion Scores", styles["MoodMentorSection"]))
+        story.append(score_table(
+            _safe_json_parse(row.get("emotion_scores")),
+            "Emotion"
+        ))
+
+        story.append(Paragraph("Sentiment", styles["MoodMentorSection"]))
+        story.append(Paragraph(
+            safe_paragraph_text(row.get("sentiment")),
+            styles["MoodMentorBody"]
+        ))
+        sentiment_scores = {
+            "Positive": row.get("positive_score"),
+            "Negative": row.get("negative_score"),
+            "Neutral": row.get("neutral_score"),
+            "Compound": row.get("compound_score")
+        }
+        story.append(score_table(sentiment_scores, "Sentiment score"))
+
+        story.append(Paragraph("Personalized Recommendations", styles["MoodMentorSection"]))
+        recommendations = _safe_json_parse(row.get("recommendations"))
+        if isinstance(recommendations, dict):
+            recommendations = [recommendations]
+        if not isinstance(recommendations, list) or not recommendations:
+            story.append(Paragraph(
+                "No recommendations recorded.",
+                styles["MoodMentorBody"]
+            ))
+        else:
+            for index, recommendation in enumerate(recommendations, start=1):
+                if isinstance(recommendation, dict):
+                    title = (
+                        recommendation.get("title")
+                        or recommendation.get("category")
+                        or f"Recommendation {index}"
+                    )
+                    story.append(Paragraph(
+                        f"<b>{safe_paragraph_text(title)}</b>",
+                        styles["MoodMentorBody"]
+                    ))
+                    description = recommendation.get("description")
+                    if description:
+                        story.append(Paragraph(
+                            safe_paragraph_text(description),
+                            styles["MoodMentorBody"]
+                        ))
+                    steps = recommendation.get("action_steps")
+                    if isinstance(steps, list):
+                        for step in steps:
+                            if step is not None:
+                                story.append(Paragraph(
+                                    "- " + safe_paragraph_text(step),
+                                    styles["MoodMentorBody"]
+                                ))
+                elif isinstance(recommendation, (str, int, float)):
+                    story.append(Paragraph(
+                        safe_paragraph_text(recommendation),
+                        styles["MoodMentorBody"]
+                    ))
+
+        story.append(Paragraph("AI Explanation", styles["MoodMentorSection"]))
+        metadata = _safe_json_parse(row.get("analysis_metadata"))
+        explanation = explanation_text(metadata)
+        story.append(Paragraph(
+            safe_paragraph_text(
+                explanation,
+                "No AI explanation is available for this record."
+            ),
+            styles["MoodMentorBody"]
+        ))
+        story.append(Spacer(1, 0.15 * inch))
+
+    pdf_buffer = io.BytesIO()
+    document = SimpleDocTemplate(
+        pdf_buffer,
+        pagesize=letter,
+        rightMargin=0.75 * inch,
+        leftMargin=0.75 * inch,
+        topMargin=0.7 * inch,
+        bottomMargin=0.7 * inch,
+        title="MoodMentor AI Emotional Well-being Analysis Report",
+        author="MoodMentor AI"
+    )
+
+    def add_page_number(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#666666"))
+        canvas.drawRightString(
+            letter[0] - 0.75 * inch,
+            0.4 * inch,
+            f"Page {doc.page}"
+        )
+        canvas.restoreState()
+
+    document.build(
+        story,
+        onFirstPage=add_page_number,
+        onLaterPages=add_page_number
+    )
+
+    return Response(
+        content=pdf_buffer.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition":
+                'attachment; filename="analysis_history.pdf"'
+        }
+    )
 
 
 # --------------------------------------------------
@@ -981,6 +1499,7 @@ def get_analysis_record(
     user_id = current_user["id"]
 
     with get_db_cursor() as cur:
+
         cur.execute(
             """
             SELECT
@@ -1007,6 +1526,7 @@ def get_analysis_record(
         record = cur.fetchone()
 
     if not record:
+
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Analysis record not found or access denied."
@@ -1018,20 +1538,26 @@ def get_analysis_record(
         "original_text": record["original_text"],
         "processed_text": record["processed_text"],
         "sentiment": record["sentiment"],
+
         "positive_score": float(record["positive_score"]),
         "negative_score": float(record["negative_score"]),
         "neutral_score": float(record["neutral_score"]),
         "compound_score": float(record["compound_score"]),
+
         "primary_emotion": record["primary_emotion"],
+
         "emotion_scores": _safe_json_parse(
             record["emotion_scores"]
         ),
+
         "recommendations": _safe_json_parse(
             record["recommendations"]
         ),
+
         "analysis_metadata": _safe_json_parse(
             record.get("analysis_metadata")
         ),
+
         "created_at": str(record["created_at"])
         if record.get("created_at") else None
     }
@@ -1067,6 +1593,7 @@ def delete_analysis_record(
         record = cur.fetchone()
 
         if not record:
+
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Analysis record not found or access denied."
@@ -1139,6 +1666,7 @@ def get_dashboard_stats(
         )
 
         for row in cur.fetchall():
+
             sentiment_value = row["sentiment_val"]
 
             if sentiment_value in sentiment_dist:
@@ -1166,8 +1694,11 @@ def get_dashboard_stats(
         )
 
         for row in cur.fetchall():
+
             emotion_value = row["emotion_val"]
-            emotion_dist[emotion_value] = row["cnt"]
+
+            if emotion_value in emotion_dist:
+                emotion_dist[emotion_value] = row["cnt"]
 
         # Transformer detected emotion distribution
         detected_emotion_dist: Dict[str, int] = {}
@@ -1182,25 +1713,31 @@ def get_dashboard_stats(
         )
 
         for row in cur.fetchall():
+
             transformer_summary = _transformer_history_summary(
                 row.get("analysis_metadata")
             )
 
             for prediction in transformer_summary["detected_emotions"]:
+
                 emotion = prediction["emotion"].strip().lower()
 
                 if emotion:
+
                     detected_emotion_dist[emotion] = (
                         detected_emotion_dist.get(emotion, 0) + 1
                     )
 
         # Most frequent emotion
         if total_analyses > 0 and emotion_dist:
+
             most_frequent_emotion = max(
                 emotion_dist,
                 key=emotion_dist.get
             )
+
         else:
+
             most_frequent_emotion = "None yet"
 
         # Sentiment trends
@@ -1246,20 +1783,25 @@ def get_dashboard_stats(
     recent_analyses = []
 
     for r in recent_rows:
+
         original_text = r["original_text"] or ""
 
         recent_analyses.append({
             "id": r["id"],
             "user_id": r["user_id"],
+
             "original_text": (
                 original_text[:120]
                 + ("..." if len(original_text) > 120 else "")
             ),
+
             "sentiment": r["sentiment"],
             "primary_emotion": r["primary_emotion"],
             "compound_score": float(r["compound_score"]),
+
             "created_at": str(r["created_at"])
             if r.get("created_at") else None,
+
             **_transformer_history_summary(
                 r.get("analysis_metadata")
             )
@@ -1269,11 +1811,14 @@ def get_dashboard_stats(
     sentiment_trends = [
         {
             "analysis_id": row["id"],
+
             "created_at": str(row["created_at"])
             if row.get("created_at") else None,
+
             "sentiment": row["sentiment"],
             "compound_score": float(row["compound_score"])
         }
+
         for row in reversed(trend_rows)
     ]
 
@@ -1282,9 +1827,11 @@ def get_dashboard_stats(
         most_frequent_emotion=most_frequent_emotion,
         sentiment_distribution=sentiment_dist,
         emotion_distribution=emotion_dist,
+
         detected_emotion_distribution=dict(
             sorted(detected_emotion_dist.items())
         ),
+
         sentiment_trends=sentiment_trends,
         recent_analyses=recent_analyses
     )
@@ -1295,6 +1842,7 @@ def get_dashboard_stats(
 # --------------------------------------------------
 
 if __name__ == "__main__":
+
     import uvicorn
 
     uvicorn.run(

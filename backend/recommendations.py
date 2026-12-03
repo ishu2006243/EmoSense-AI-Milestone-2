@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Mapping
 
 AI_ESTIMATE_DISCLAIMER = (
     "Note: AI emotional analysis provides an automated linguistic estimate and is not a clinical assessment. "
@@ -140,6 +140,133 @@ RECOMMENDATION_CATALOG = {
         }
     ]
 }
+
+MILESTONE3_RECOMMENDATION_BANK = {
+    "joy": [
+        {
+            "title": "Capture Your Happy Moment",
+            "description": "Write down what made you happy today.",
+            "category": "Journaling"
+        },
+        {
+            "title": "Share Your Happiness",
+            "description": "Connect with someone you enjoy spending time with.",
+            "category": "Social Wellness"
+        }
+    ],
+    "sadness": [
+        {
+            "title": "Gentle Journaling",
+            "description": "Write about your feelings without judging yourself.",
+            "category": "Self Reflection"
+        },
+        {
+            "title": "Take a Short Walk",
+            "description": "Consider spending a few minutes outdoors.",
+            "category": "Physical Wellness"
+        }
+    ],
+    "anger": [
+        {
+            "title": "Slow Breathing",
+            "description": "Take a few slow, comfortable breaths.",
+            "category": "Relaxation"
+        }
+    ],
+    "fear": [
+        {
+            "title": "Ground Yourself",
+            "description": "Notice five things you can see around you.",
+            "category": "Mindfulness"
+        }
+    ],
+    "nervousness": [
+        {
+            "title": "Breathing Exercise",
+            "description": "Breathe slowly and comfortably for a few moments.",
+            "category": "Relaxation"
+        }
+    ],
+    "gratitude": [
+        {
+            "title": "Gratitude Journal",
+            "description": "Write down three things you appreciate.",
+            "category": "Positive Reflection"
+        }
+    ],
+    "neutral": [
+        {
+            "title": "Explore an Activity",
+            "description": "Try a hobby or activity that interests you.",
+            "category": "Personal Growth"
+        }
+    ]
+}
+
+MILESTONE3_DEFAULT_RECOMMENDATIONS = [
+    {
+        "title": "Mindful Pause",
+        "description": "Take a moment to notice how you are feeling.",
+        "category": "Mindfulness"
+    }
+]
+
+MILESTONE3_EMOTION_ALIASES = {
+    "admiration": "joy",
+    "amusement": "joy",
+    "approval": "joy",
+    "caring": "joy",
+    "desire": "joy",
+    "excitement": "joy",
+    "love": "joy",
+    "optimism": "joy",
+    "pride": "joy",
+    "relief": "joy",
+    "disappointment": "sadness",
+    "grief": "sadness",
+    "remorse": "sadness",
+    "annoyance": "anger",
+    "disapproval": "anger",
+    "disgust": "anger",
+    "embarrassment": "fear",
+}
+
+
+def get_milestone3_recommendations(
+    emotion_scores: Mapping[str, float]
+) -> List[Dict[str, Any]]:
+    """Apply Milestone 3's top-three GoEmotions recommendation selection."""
+    top_emotions = sorted(
+        emotion_scores.items(),
+        key=lambda item: item[1],
+        reverse=True
+    )[:3]
+    recommendations = []
+
+    for emotion, score in top_emotions:
+        recommendation_key = (
+            emotion
+            if emotion in MILESTONE3_RECOMMENDATION_BANK
+            else MILESTONE3_EMOTION_ALIASES.get(emotion)
+        )
+        suggestions = MILESTONE3_RECOMMENDATION_BANK.get(recommendation_key)
+        if suggestions is None:
+            suggestions = MILESTONE3_DEFAULT_RECOMMENDATIONS
+
+        for suggestion in suggestions:
+            recommendations.append({
+                **suggestion,
+                "emotion": emotion,
+                "emotion_score": round(float(score), 4)
+            })
+
+    unique_recommendations = []
+    seen_titles = set()
+    for recommendation in recommendations:
+        if recommendation["title"] not in seen_titles:
+            seen_titles.add(recommendation["title"])
+            unique_recommendations.append(recommendation)
+    return unique_recommendations
 
 
 def get_recommendations(primary_emotion: str, sentiment: str) -> List[Dict[str, Any]]:

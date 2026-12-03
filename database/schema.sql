@@ -40,3 +40,23 @@ CREATE TABLE IF NOT EXISTS analysis_results (
     INDEX idx_analysis_sentiment (sentiment),
     INDEX idx_analysis_primary_emotion (primary_emotion)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Recommendation Feedback Table
+CREATE TABLE IF NOT EXISTS recommendation_feedback (
+    feedback_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    analysis_id INT NOT NULL,
+    recommendation_id VARCHAR(100) NOT NULL,
+    is_helpful BOOLEAN NOT NULL,
+    rating TINYINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_feedback_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_feedback_analysis
+        FOREIGN KEY (analysis_id)
+        REFERENCES analysis_results(id) ON DELETE CASCADE,
+    INDEX idx_feedback_user_id (user_id),
+    INDEX idx_feedback_analysis_id (analysis_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

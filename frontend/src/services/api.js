@@ -1,5 +1,17 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+function clearUnauthorizedSession(token) {
+  if (!token) return;
+  localStorage.removeItem('emosense_token');
+  localStorage.removeItem('emosense_user');
+  window.dispatchEvent(new Event('auth:unauthorized'));
+}
+
+async function responseErrorMessage(response, fallback) {
+  const data = await response.json().catch(() => ({}));
+  return data.detail || (Array.isArray(data) ? data[0]?.msg : fallback) || fallback;
+}
+
 /**
  * Universal API client for EmoSense AI
  */
@@ -18,14 +30,7 @@ async function request(endpoint, options = {}) {
       headers,
     });
 
-    if (response.status === 401) {
-      // Clear token if expired or unauthorized
-      if (token) {
-        localStorage.removeItem('emosense_token');
-        localStorage.removeItem('emosense_user');
-        window.dispatchEvent(new Event('auth:unauthorized'));
-      }
-    }
+    if (response.status === 401) clearUnauthorizedSession(token);
 
     const data = await response.json().catch(() => ({}));
 
@@ -41,6 +46,53 @@ async function request(endpoint, options = {}) {
     }
     throw error;
   }
+}
+
+async function downloadFile(endpoint, filename) {
+  const token = localStorage.getItem('emosense_token');
+  if (!token) {
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (error) {
+    if (error.name === 'TypeError' && error.message.includes('fetch')) {
+      throw new Error('Unable to connect to EmoSense backend. Please ensure the backend server is running.');
+    }
+    throw error;
+  }
+
+  if (response.status === 401) {
+    clearUnauthorizedSession(token);
+    throw new Error(await responseErrorMessage(
+      response,
+      'Your session has expired. Please sign in again.'
+    ));
+  }
+
+  if (!response.ok) {
+    throw new Error(await responseErrorMessage(
+      response,
+      `Could not download ${filename}. Please try again.`
+    ));
+  }
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const downloadLink = document.createElement('a');
+  downloadLink.href = objectUrl;
+  downloadLink.download = filename;
+  downloadLink.style.display = 'none';
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  return filename;
 }
 
 export const api = {
@@ -67,12 +119,23 @@ export const api = {
   },
   getRecord: (id) => request(`/analysis-history/${id}`, { method: 'GET' }),
   deleteRecord: (id) => request(`/analysis-history/${id}`, { method: 'DELETE' }),
+  downloadCsv: () => downloadFile(
+    '/analysis-history/export/csv',
+    'analysis_history.csv'
+  ),
+  downloadPdf: () => downloadFile(
+    '/analysis-history/export/pdf',
+    'analysis_history.pdf'
+  ),
 
   // Dashboard
   getDashboardStats: () => request('/dashboard/stats', { method: 'GET' }),
-  // Dashboard
 
-// Recommendation Feedback
+  // Recommendation Feedback
+  submitFeedback: (payload) => request('/feedback', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
 
 
   // Health

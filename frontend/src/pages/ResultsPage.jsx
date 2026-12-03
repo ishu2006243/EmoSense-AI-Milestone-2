@@ -24,31 +24,60 @@ export const ResultsPage = () => {
   const { id } = useParams();
   const location = useLocation();
 
-  const [data, setData] = useState(location.state?.analysisData || null);
+  const [storedData, setData] = useState(location.state?.analysisData || null);
   const [loading, setLoading] = useState(!location.state?.analysisData);
   const [error, setError] = useState('');
+  const data = String(storedData?.id) === String(id) ? storedData : null;
 
   // Recommendation feedback states
   const [feedbackForms, setFeedbackForms] = useState({});
   const [feedbackStatus, setFeedbackStatus] = useState({});
 
   useEffect(() => {
-    if (!data && id) {
-      const fetchRecord = async () => {
-        try {
-          setLoading(true);
-          const result = await api.getRecord(id);
+    let cancelled = false;
+    const routedAnalysis = location.state?.analysisData;
+
+    if (routedAnalysis && String(routedAnalysis.id) === String(id)) {
+      setData(routedAnalysis);
+      setError('');
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!id) {
+      setData(null);
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setData(null);
+    setError('');
+    setLoading(true);
+    api.getRecord(id)
+      .then((result) => {
+        if (!cancelled) {
           setData(result);
-        } catch (err) {
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
           setError(err.message || 'Could not retrieve analysis details.');
-        } finally {
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
           setLoading(false);
         }
-      };
+      });
 
-      fetchRecord();
-    }
-  }, [id, data]);
+    return () => {
+      cancelled = true;
+    };
+  }, [id, location.state]);
 
   // Update feedback form fields
   const updateFeedback = (key, field, value) => {
@@ -140,7 +169,7 @@ export const ResultsPage = () => {
     }
   };
 
-  if (loading) {
+  if (loading || (!data && !error)) {
     return <LoadingSpinner text="Fetching comprehensive emotional breakdown..." />;
   }
 
@@ -342,7 +371,7 @@ export const ResultsPage = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
             gap: '1.25rem',
           }}
         >
@@ -415,7 +444,7 @@ export const ResultsPage = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
           gap: '2rem',
           marginBottom: '2rem',
         }}
@@ -656,7 +685,7 @@ export const ResultsPage = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
             gap: '1.25rem',
           }}
         >
@@ -764,113 +793,80 @@ export const ResultsPage = () => {
         </div>
 
         {transformer?.available ? (
-          hasThresholdPredictions ? (
-            <>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: 0 }}>
-                Emotions meeting the {(transformer.threshold * 100).toFixed(0)}% decision threshold:
-              </p>
+          <>
+            {transformerTopCandidates.length > 0 && (
+              <>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: 0 }}>
+                  Top three GoEmotions scores used to select recommendations:
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+                  {transformerTopCandidates.map(({ emotion, confidence }) => (
+                    <span className="rec-category" key={emotion}>
+                      {emotion} · {(confidence * 100).toFixed(1)}%
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                  gap: '0.9rem 1.5rem',
-                }}
-              >
-                {transformerPredictions.map(({ emotion, confidence }) => (
-                  <div key={emotion}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                        marginBottom: '0.3rem',
-                        fontSize: '0.88rem',
-                      }}
-                    >
-                      <strong style={{ textTransform: 'capitalize' }}>{emotion}</strong>
-                      <span>{(confidence * 100).toFixed(1)}%</span>
-                    </div>
+            {hasThresholdPredictions ? (
+              <>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: 0 }}>
+                  Emotions meeting the {(transformer.threshold * 100).toFixed(0)}% decision threshold:
+                </p>
 
-                    <div
-                      style={{
-                        height: '7px',
-                        background: 'var(--lavender-light)',
-                        borderRadius: '4px',
-                        overflow: 'hidden',
-                      }}
-                    >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
+                    gap: '0.9rem 1.5rem',
+                  }}
+                >
+                  {transformerPredictions.map(({ emotion, confidence }) => (
+                    <div key={emotion}>
                       <div
                         style={{
-                          width: `${Math.min(100, confidence * 100)}%`,
-                          height: '100%',
-                          background: '#0F766E',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '0.75rem',
+                          marginBottom: '0.3rem',
+                          fontSize: '0.88rem',
                         }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : transformerTopCandidates.length ? (
-            <>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: 0 }}>
-                No label reached the {(transformer.threshold * 100).toFixed(0)}% decision threshold. These are the model's top candidates; none passed the threshold.
-              </p>
+                      >
+                        <strong style={{ textTransform: 'capitalize' }}>{emotion}</strong>
+                        <span>{(confidence * 100).toFixed(1)}%</span>
+                      </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                  gap: '0.9rem 1.5rem',
-                }}
-              >
-                {transformerTopCandidates.map(({ emotion, confidence }) => (
-                  <div key={emotion}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                        marginBottom: '0.3rem',
-                        fontSize: '0.88rem',
-                      }}
-                    >
-                      <strong style={{ textTransform: 'capitalize' }}>{emotion}</strong>
-
-                      <span>
-                        {(confidence * 100).toFixed(1)}%
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                          {' '}· below threshold
-                        </span>
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        height: '7px',
-                        background: 'var(--lavender-light)',
-                        borderRadius: '4px',
-                        overflow: 'hidden',
-                      }}
-                    >
                       <div
                         style={{
-                          width: `${Math.min(100, confidence * 100)}%`,
-                          height: '100%',
-                          background: '#0F766E',
+                          height: '7px',
+                          background: 'var(--lavender-light)',
+                          borderRadius: '4px',
+                          overflow: 'hidden',
                         }}
-                      />
+                      >
+                        <div
+                          style={{
+                            width: `${Math.min(100, confidence * 100)}%`,
+                            height: '100%',
+                            background: '#0F766E',
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p style={{ color: 'var(--text-secondary)' }}>
-              No emotion labels met the configured threshold, and no emotion scores are available for candidate display.
-            </p>
-          )
+                  ))}
+                </div>
+              </>
+            ) : transformerTopCandidates.length ? (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                No emotion passed the decision threshold; recommendations use the top three scores shown above.
+              </p>
+            ) : (
+              <p style={{ color: 'var(--text-secondary)' }}>
+                No emotion labels met the configured threshold, and no emotion scores are available for candidate display.
+              </p>
+            )}
+          </>
         ) : (
           <div
             style={{
@@ -941,6 +937,14 @@ export const ResultsPage = () => {
 
                 return (
                   <div key={key} className="rec-card">
+                    {rec.emotion && (
+                      <span className="rec-emotion">
+                        {rec.emotion}
+                        {typeof rec.emotion_score === 'number'
+                          ? ` · ${(rec.emotion_score * 100).toFixed(1)}%`
+                          : ''}
+                      </span>
+                    )}
                     <span className="rec-category">{rec.category}</span>
 
                     <h3 className="rec-title">{rec.title}</h3>
